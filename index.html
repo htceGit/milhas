@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Economia com Milhas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(229, 231, 235, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-brand-900 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6 max-w-5xl flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-plane-departure text-brand-500"></i>
+                    Simulador de Milhas
+                </h1>
+                <p class="text-brand-100 text-sm mt-1">Calculadora de custo efetivo e arbitragem</p>
+            </div>
+            <button onclick="resetValues()" class="text-sm bg-brand-700 hover:bg-brand-600 px-3 py-1.5 rounded transition">
+                <i class="fa-solid fa-rotate-right mr-1"></i> Limpar
+            </button>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8 max-w-5xl">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Inputs -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Product Inputs -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4 border-b pb-2">
+                        <i class="fa-solid fa-cart-shopping text-brand-600 mr-2"></i>Dados da Compra
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Preço no Parceiro (com pontos)</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-2.5 text-slate-400">R$</span>
+                                <input type="number" id="productPrice" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition" placeholder="0,00" oninput="calculate()">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Pontuação (Pontos por R$)</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-2.5 text-slate-400"><i class="fa-solid fa-star"></i></span>
+                                <input type="number" id="pointsPerReal" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition" placeholder="Ex: 5, 10" oninput="calculate()">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Menor Preço de Mercado <span class="text-xs text-slate-400">(Sem pontos)</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-2.5 text-slate-400">R$</span>
+                                <input type="number" id="marketPrice" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition" placeholder="Comparativo (Opcional)" oninput="calculate()">
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">Usado para calcular se o "ágio" compensa.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy Settings -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4 border-b pb-2">
+                        <i class="fa-solid fa-sliders text-blue-600 mr-2"></i>Estratégia
+                    </h2>
+
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between">
+                                <label class="block text-sm font-medium text-slate-600 mb-1">Bônus de Transferência</label>
+                                <span id="bonusDisplay" class="text-sm font-bold text-brand-600">0%</span>
+                            </div>
+                            <input type="range" id="transferBonus" min="0" max="150" step="10" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-600" oninput="updateBonusDisplay(); calculate()">
+                            <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                <span class="cursor-pointer hover:text-brand-600" onclick="setBonus(0)">0%</span>
+                                <span class="cursor-pointer hover:text-brand-600" onclick="setBonus(20)">20% (1.2x)</span>
+                                <span class="cursor-pointer hover:text-brand-600" onclick="setBonus(80)">80%</span>
+                                <span class="cursor-pointer hover:text-brand-600" onclick="setBonus(100)">100%</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 mb-1">Milheiro Venda (R$)</label>
+                                <input type="number" id="cpmSale" value="24" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:border-brand-500 outline-none" oninput="calculate()">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 mb-1">Milheiro Viagem (R$)</label>
+                                <input type="number" id="cpmTravel" value="33" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:border-brand-500 outline-none" oninput="calculate()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Results -->
+            <div class="lg:col-span-8 space-y-6">
+
+                <!-- Main KPIs -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gradient-to-br from-indigo-600 to-indigo-800 p-5 rounded-2xl text-white shadow-md relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 opacity-20 text-6xl"><i class="fa-solid fa-coins"></i></div>
+                        <p class="text-indigo-200 text-sm font-medium">Pontos Gerados (Base)</p>
+                        <h3 class="text-3xl font-bold mt-1" id="basePoints">0</h3>
+                        <p class="text-xs text-indigo-300 mt-2">Acúmulo no cartão/loja</p>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-brand-600 to-brand-800 p-5 rounded-2xl text-white shadow-md relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 opacity-20 text-6xl"><i class="fa-solid fa-paper-plane"></i></div>
+                        <p class="text-brand-200 text-sm font-medium">Milhas Finais (Aéreo)</p>
+                        <h3 class="text-3xl font-bold mt-1" id="finalMiles">0</h3>
+                        <p class="text-xs text-brand-200 mt-2 flex items-center gap-1">
+                            <span id="bonusBadge" class="bg-white/20 px-1.5 py-0.5 rounded text-[10px] hidden">+0% Bônus</span>
+                        </p>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-center">
+                        <p class="text-slate-500 text-xs font-medium uppercase tracking-wide">Diferença de Preço (Ágio)</p>
+                        <h3 class="text-2xl font-bold text-slate-800 mt-1" id="priceDiff">R$ 0,00</h3>
+                        <p class="text-xs mt-2" id="priceDiffLabel">Sem comparação de mercado</p>
+                    </div>
+                </div>
+
+                <!-- Analysis Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Sale Scenario -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-700"><i class="fa-solid fa-money-bill-transfer text-emerald-600 mr-2"></i>Visão Venda</h3>
+                            <span class="text-xs font-mono bg-slate-200 px-2 py-1 rounded text-slate-600">CPM R$ <span id="lblCpmSale">24</span></span>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-end mb-4">
+                                <span class="text-sm text-slate-500">Valor das Milhas</span>
+                                <span class="text-lg font-semibold text-emerald-600">+ <span id="valueSale">R$ 0,00</span></span>
+                            </div>
+                            <div class="flex justify-between items-end mb-6 pb-6 border-b border-slate-100">
+                                <span class="text-sm text-slate-500">Custo Efetivo do Produto</span>
+                                <span class="text-2xl font-bold text-slate-800" id="costSale">R$ 0,00</span>
+                            </div>
+
+                            <!-- Verdict Sale -->
+                            <div id="verdictSale" class="rounded-lg bg-slate-100 p-4 text-center">
+                                <p class="text-sm text-slate-500">Aguardando dados...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Travel Scenario -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-700"><i class="fa-solid fa-plane text-sky-600 mr-2"></i>Visão Viagem</h3>
+                            <span class="text-xs font-mono bg-slate-200 px-2 py-1 rounded text-slate-600">CPM R$ <span id="lblCpmTravel">33</span></span>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-end mb-4">
+                                <span class="text-sm text-slate-500">Valor em Passagens</span>
+                                <span class="text-lg font-semibold text-sky-600">+ <span id="valueTravel">R$ 0,00</span></span>
+                            </div>
+                            <div class="flex justify-between items-end mb-6 pb-6 border-b border-slate-100">
+                                <span class="text-sm text-slate-500">Custo Efetivo (Virtual)</span>
+                                <span class="text-2xl font-bold text-slate-800" id="costTravel">R$ 0,00</span>
+                            </div>
+
+                             <!-- Verdict Travel -->
+                             <div id="verdictTravel" class="rounded-lg bg-slate-100 p-4 text-center">
+                                <p class="text-sm text-slate-500">Aguardando dados...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Explanation / Discount Badge -->
+                <div id="discountBanner" class="hidden bg-gradient-to-r from-gray-900 to-gray-800 rounded-xl p-6 text-white shadow-lg flex items-center justify-between">
+                    <div>
+                        <h4 class="text-lg font-bold text-yellow-400 mb-1"><i class="fa-solid fa-tag mr-2"></i>Desconto Real Gerado</h4>
+                        <p class="text-sm text-gray-300">Considerando a venda das milhas, você está economizando:</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-3xl font-bold" id="discountPercent">0%</span>
+                        <span class="text-xs text-gray-400">OFF no preço final</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Formatting Utilities
+        const formatCurrency = (value) => {
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        };
+
+        const formatNumber = (value) => {
+            return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+        };
+
+        // Inputs
+        const inputs = {
+            productPrice: document.getElementById('productPrice'),
+            pointsPerReal: document.getElementById('pointsPerReal'),
+            marketPrice: document.getElementById('marketPrice'),
+            transferBonus: document.getElementById('transferBonus'),
+            cpmSale: document.getElementById('cpmSale'),
+            cpmTravel: document.getElementById('cpmTravel'),
+        };
+
+        // Outputs
+        const outputs = {
+            basePoints: document.getElementById('basePoints'),
+            finalMiles: document.getElementById('finalMiles'),
+            bonusBadge: document.getElementById('bonusBadge'),
+            priceDiff: document.getElementById('priceDiff'),
+            priceDiffLabel: document.getElementById('priceDiffLabel'),
+            valueSale: document.getElementById('valueSale'),
+            costSale: document.getElementById('costSale'),
+            valueTravel: document.getElementById('valueTravel'),
+            costTravel: document.getElementById('costTravel'),
+            verdictSale: document.getElementById('verdictSale'),
+            verdictTravel: document.getElementById('verdictTravel'),
+            lblCpmSale: document.getElementById('lblCpmSale'),
+            lblCpmTravel: document.getElementById('lblCpmTravel'),
+            discountBanner: document.getElementById('discountBanner'),
+            discountPercent: document.getElementById('discountPercent'),
+        };
+
+        function setBonus(val) {
+            inputs.transferBonus.value = val;
+            updateBonusDisplay();
+            calculate();
+        }
+
+        function updateBonusDisplay() {
+            const val = inputs.transferBonus.value;
+            document.getElementById('bonusDisplay').innerText = val + '%';
+            
+            if(val > 0) {
+                outputs.bonusBadge.innerText = `+${val}% Bônus`;
+                outputs.bonusBadge.classList.remove('hidden');
+            } else {
+                outputs.bonusBadge.classList.add('hidden');
+            }
+        }
+
+        function resetValues() {
+            inputs.productPrice.value = '';
+            inputs.pointsPerReal.value = '';
+            inputs.marketPrice.value = '';
+            inputs.transferBonus.value = 0;
+            updateBonusDisplay();
+            calculate();
+        }
+
+        function calculate() {
+            // Get Values (default to 0 if empty)
+            const price = parseFloat(inputs.productPrice.value) || 0;
+            const ptr = parseFloat(inputs.pointsPerReal.value) || 0;
+            const market = parseFloat(inputs.marketPrice.value) || 0; // If 0, we assume no comparison or same price
+            const bonus = parseFloat(inputs.transferBonus.value) || 0;
+            const rateSale = parseFloat(inputs.cpmSale.value) || 24;
+            const rateTravel = parseFloat(inputs.cpmTravel.value) || 33;
+
+            // UI Updates for Config
+            outputs.lblCpmSale.innerText = rateSale;
+            outputs.lblCpmTravel.innerText = rateTravel;
+
+            if (price === 0 || ptr === 0) {
+                // Reset outputs if critical data missing
+                outputs.basePoints.innerText = '0';
+                outputs.finalMiles.innerText = '0';
+                outputs.valueSale.innerText = formatCurrency(0);
+                outputs.valueTravel.innerText = formatCurrency(0);
+                outputs.costSale.innerText = formatCurrency(0);
+                outputs.costTravel.innerText = formatCurrency(0);
+                outputs.priceDiff.innerText = formatCurrency(0);
+                outputs.discountBanner.classList.add('hidden');
+                outputs.verdictSale.innerHTML = '<p class="text-sm text-slate-500">Preencha valor e pontuação.</p>';
+                outputs.verdictTravel.innerHTML = '<p class="text-sm text-slate-500">Preencha valor e pontuação.</p>';
+                return;
+            }
+
+            // Calculations
+            const basePoints = Math.floor(price * ptr);
+            const totalMiles = Math.floor(basePoints * (1 + (bonus / 100)));
+            
+            // Value of Miles
+            const valSale = (totalMiles / 1000) * rateSale;
+            const valTravel = (totalMiles / 1000) * rateTravel;
+
+            // Effective Costs
+            const effCostSale = price - valSale;
+            const effCostTravel = price - valTravel;
+
+            // Market Comparison (Ágio)
+            const premium = (market > 0) ? (price - market) : 0;
+            const hasMarketRef = market > 0;
+
+            // Updates DOM
+            outputs.basePoints.innerText = formatNumber(basePoints);
+            outputs.finalMiles.innerText = formatNumber(totalMiles);
+            
+            outputs.valueSale.innerText = formatCurrency(valSale);
+            outputs.costSale.innerText = formatCurrency(effCostSale);
+            
+            outputs.valueTravel.innerText = formatCurrency(valTravel);
+            outputs.costTravel.innerText = formatCurrency(effCostTravel);
+
+            // Price Diff Logic
+            if (hasMarketRef) {
+                outputs.priceDiff.innerText = formatCurrency(premium);
+                if (premium > 0) {
+                    outputs.priceDiff.classList.remove('text-emerald-600', 'text-slate-800');
+                    outputs.priceDiff.classList.add('text-red-600');
+                    outputs.priceDiffLabel.innerText = "Mais caro que o mercado";
+                } else if (premium < 0) {
+                    outputs.priceDiff.classList.remove('text-red-600', 'text-slate-800');
+                    outputs.priceDiff.classList.add('text-emerald-600');
+                    outputs.priceDiffLabel.innerText = "Mais barato que o mercado";
+                } else {
+                    outputs.priceDiff.classList.remove('text-red-600', 'text-emerald-600');
+                    outputs.priceDiff.classList.add('text-slate-800');
+                    outputs.priceDiffLabel.innerText = "Mesmo preço do mercado";
+                }
+            } else {
+                outputs.priceDiff.innerText = "R$ 0,00";
+                outputs.priceDiff.classList.remove('text-red-600', 'text-emerald-600');
+                outputs.priceDiffLabel.innerText = "Sem referência de mercado";
+            }
+
+            // Verdict Logic - Sale
+            let saleHtml = '';
+            let saleIsGood = false;
+            
+            if (hasMarketRef) {
+                // Compare Effective Cost vs Market Price
+                const saving = market - effCostSale;
+                if (saving > 0) {
+                    saleIsGood = true;
+                    const percent = ((saving / market) * 100).toFixed(1);
+                    saleHtml = `
+                        <div class="text-emerald-700 font-semibold bg-emerald-50 p-2 rounded border border-emerald-100">
+                            <i class="fa-solid fa-check-circle mr-1"></i> Vale a pena!
+                            <div class="text-xs font-normal mt-1 text-emerald-600">Lucro Real: ${formatCurrency(saving)} vs Mercado</div>
+                        </div>`;
+                        
+                        // Show Discount Banner
+                        outputs.discountBanner.classList.remove('hidden');
+                        outputs.discountPercent.innerText = ((1 - (effCostSale/price)) * 100).toFixed(0) + '%';
+                } else {
+                    saleHtml = `
+                        <div class="text-red-700 font-semibold bg-red-50 p-2 rounded border border-red-100">
+                            <i class="fa-solid fa-xmark-circle mr-1"></i> Prejuízo Real
+                            <div class="text-xs font-normal mt-1 text-red-600">Melhor comprar sem pontos por ${formatCurrency(market)}</div>
+                            <div class="text-xs font-normal mt-1">Perda de ${formatCurrency(Math.abs(saving))}</div>
+                        </div>`;
+                        outputs.discountBanner.classList.add('hidden');
+                }
+            } else {
+                // Just show effective discount
+                const discount = ((valSale / price) * 100).toFixed(1);
+                saleHtml = `
+                    <div class="text-slate-600 bg-white border border-slate-200 p-2 rounded">
+                        <span class="block font-bold text-lg">${discount}% OFF</span>
+                        <span class="text-xs">Desconto virtual gerado</span>
+                    </div>
+                `;
+                 outputs.discountBanner.classList.remove('hidden');
+                 outputs.discountPercent.innerText = parseFloat(discount).toFixed(0) + '%';
+            }
+            outputs.verdictSale.innerHTML = saleHtml;
+
+
+             // Verdict Logic - Travel
+             let travelHtml = '';
+             if (hasMarketRef) {
+                const saving = market - effCostTravel;
+                if (saving > 0) {
+                    travelHtml = `
+                        <div class="text-sky-700 font-semibold bg-sky-50 p-2 rounded border border-sky-100">
+                            <i class="fa-solid fa-check-circle mr-1"></i> Ótimo para Viajar
+                            <div class="text-xs font-normal mt-1 text-sky-600">Economia Virtual: ${formatCurrency(saving)}</div>
+                        </div>`;
+                } else {
+                     travelHtml = `
+                        <div class="text-orange-700 font-semibold bg-orange-50 p-2 rounded border border-orange-100">
+                            <i class="fa-solid fa-circle-exclamation mr-1"></i> Atenção
+                            <div class="text-xs font-normal mt-1 text-orange-600">O custo extra do produto supera o valor da viagem.</div>
+                        </div>`;
+                }
+             } else {
+                 const discount = ((valTravel / price) * 100).toFixed(1);
+                 travelHtml = `
+                    <div class="text-slate-600 bg-white border border-slate-200 p-2 rounded">
+                        <span class="block font-bold text-lg text-sky-600">${discount}% Return</span>
+                        <span class="text-xs">Retorno em viagens</span>
+                    </div>
+                `;
+             }
+             outputs.verdictTravel.innerHTML = travelHtml;
+
+        }
+    </script>
+</body>
+</html>
